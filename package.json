@@ -1,5 +1,5 @@
 {
-  "name": "@local/dsh-chat-actions",
+  "name": "dsh-chat-actions",
   "version": "0.1.0",
   "private": true,
   "description": "Three always-visible actions after every reply: copy text, copy formatted, and branch a new session. · 每轮回复末尾常驻三个操作：仅复制文本、带格式复制、创建任务分支。",
@@ -31,7 +31,8 @@
     }
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=22",
+    "dsh": ">=0.2.0-0 <0.3.0"
   },
   "license": "MIT",
   "author": "KimberMIN",

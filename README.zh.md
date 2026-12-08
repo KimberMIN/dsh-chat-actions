@@ -1,6 +1,6 @@
 # dsh-chat-actions
 
-每轮对话结束后，固定在回复末尾展示的三个操作按钮。
+每轮对话结束后，在回复的操作行里常驻三个按钮。
 
 ## 行为
 
@@ -10,34 +10,30 @@
 | 复制（M） | 带格式复制 | 同时写入 text/html 与 Markdown 源文本，粘贴到富文本编辑器保留标题、列表、表格、代码块 |
 | 分支 | 点击创建任务分支 | 从本轮末尾派生新会话并打开 |
 
-三个按钮常驻显示，不需要悬停；内置的复制 / 分支行在同一轮内被隐藏，避免出现两套图标。
+三个按钮常驻显示，不需要悬停（内置行原本只在悬停或最新一轮才显示）。
 
 ## 实现
 
-- 挂载点：`conversation.chat.turnTail`（`kind: list`，每轮结束渲染一次，天然满足「每次对话结束后展示」）
-- 数据来源：`turn.data.get('turn-tail')` 的 `closing.blocks`，只取 `kind === 'text'` 的块
+- 挂载点：`conversation.chat.assistant-actions`（每条定稿助手消息渲染一次，天然满足「每次对话结束后展示」）
+- 数据：组件用 `useChat` 在快照里按 `messageId` 找到该轮的 `turn-tail` 数据，取 `closing.blocks` 中 `kind === 'text'` 的块
 - 分支：`ctx.sessions.fork({ sessionId, atSeq, increaseTitle: true })` → `ctx.uiWorkspace.openSession(childId)`
-- 隐藏内置行：`[data-turn-tail]:has(> .dsh-ca-row) > [data-clock='end'] { display: none }`
-  只在本轮真正渲染出操作条时生效，空回复轮次保留原生行。
+- 去重：`[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']` 里隐藏 `> button:first-of-type`（原复制）与 `> button:last-of-type`（原分支），
+  同一规则把该行 `opacity` 固定为 1，实现常驻显示。评分、上下文视图、记忆、用量等其它按钮不受影响。
 
-## 已知取舍
-
-内置行的右端还挂着「本轮用量」面板（设置里 `performanceUsage: detailed` 时显示）。
-因为整行被替换，该面板随之内置行一起隐藏；时间戳以 `YYYY-MM-DD HH:mm:ss` 重新渲染。
-如需要保留用量面板，可把隐藏规则收窄到只隐藏 `.actions > button`，代价是底部多出一行。
-
-## 生效方式
-
-- 宿主侧：已在 `~/.dsh/profiles/desktop/cordis.patch.yml` 追加 `insert: chat-actions`，
-  包由 profile 的 `node_modules/@local/dsh-chat-actions` 符号链接解析；
-  profile 配置为 `patchReload: live`，补丁层变更可直接热载。
-- 浏览器侧：client 模块表按 HMR 图推送新 bundle；若页面未自动更新，刷新一次渲染进程（`⌘R`）。
-- 兜底：完全退出并重开 DSH，启动时必然按补丁层加载。
-
-## 自检
+## 安装
 
 ```bash
-node --check client.js
-node /tmp/ca-test.mjs   # Markdown → HTML / 纯文本
-node /tmp/ca-test2.mjs  # 三按钮渲染、分支 seq、空回复返回 null
+dsh plugin --profile <profile> add github:KimberMIN/dsh-chat-actions
 ```
+
+手动方式：把仓库软链到 profile 的 `node_modules/dsh-chat-actions`，并在补丁层加：
+
+```yaml
+- insert:
+    - id: chat-actions
+      name: 'dsh-chat-actions'
+```
+
+## 许可
+
+MIT

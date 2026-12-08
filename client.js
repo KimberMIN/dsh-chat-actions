@@ -1,12 +1,12 @@
 /**
  * 聊天操作条 · 浏览器半边。
  *
- * 每轮对话结束后在回复末尾常驻三个按钮：仅复制文本 / 带格式复制 / 创建任务分支。
- * 挂到 conversation.chat.turnTail（每轮结束渲染一次），并隐藏内置的复制+分支行，
- * 避免出现两套图标。
+ * 每轮对话结束后，在回复的内置操作行里放三个按钮：仅复制文本 / 带格式复制 / 创建任务分支。
+ * 挂到 conversation.chat.assistant-actions（每条定稿助手消息渲染一次），
+ * 并隐藏同行里原有的复制与分支按钮，避免重复；评分、用量等其它按钮保持不动。
  */
 window.__ModuleLoader__.load({
-  id: '@local/dsh-chat-actions',
+  id: 'dsh-chat-actions',
   factory(require) {
     const React = require('react')
     const h = React.createElement
@@ -28,14 +28,15 @@ window.__ModuleLoader__.load({
 
     const STYLE_ID = 'dsh-chat-actions-style'
     const CSS = [
-      "[data-turn-tail]:has(> .dsh-ca-row) > [data-clock='end']{display:none!important}",
-      '.dsh-ca-row{display:flex;align-items:center;gap:8px;min-height:28px;margin-left:-6px;color:var(--dsw-alias-label-tertiary,#8a929e)}',
+      "[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']{opacity:1!important}",
+      "[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']>button:first-of-type{display:none!important}",
+      "[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']>button:last-of-type{display:none!important}",
+      '.dsh-ca-row{display:inline-flex;align-items:center;gap:8px}',
       '.dsh-ca-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:inherit;cursor:pointer;transition:background 80ms ease,color 80ms ease}',
       '.dsh-ca-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(100,120,150,.10));color:var(--dsw-alias-label-secondary,#56606d)}',
       '.dsh-ca-btn:focus-visible{outline:2px solid var(--fg-accent,#4c75b5);outline-offset:1px}',
       '.dsh-ca-btn[data-done]{color:var(--fg-success,#2f8a4c)}',
       '.dsh-ca-btn svg{width:17px;height:17px}',
-      '.dsh-ca-time{margin-left:8px;font-size:12px;line-height:1;opacity:.85;white-space:nowrap;color:var(--dsw-alias-label-tertiary,#8a929e)}',
     ].join('\n')
 
     function escapeHtml(value) {
@@ -286,14 +287,25 @@ window.__ModuleLoader__.load({
     }
 
     function TurnActions(props) {
-      const turn = props.turn
-      const data = turn !== undefined && turn !== null && turn.data !== undefined
-        ? turn.data.get('turn-tail')
-        : undefined
+      const messageId = props.messageId
+      const useChat = props.useChat
       const [done, setDone] = useState('')
       const timer = useRef(null)
-      const markdown = data !== undefined && data !== null && data.closing !== null && data.closing !== undefined
-        ? data.closing.blocks.filter(block => block.kind === 'text').map(block => block.text).join('')
+      const tail = typeof useChat === 'function'
+        ? useChat((snapshot) => {
+          const turns = snapshot.timeline.turns
+          for (const turn of turns.values()) {
+            const value = turn.data.get('turn-tail')
+            if (value !== undefined && value !== null && value.closing !== null && value.closing !== undefined
+              && value.closing.finalNode !== undefined && value.closing.finalNode.messageId === messageId) {
+              return value
+            }
+          }
+          return null
+        })
+        : null
+      const markdown = tail !== null && tail !== undefined && tail.closing !== null && tail.closing !== undefined
+        ? tail.closing.blocks.filter(block => block.kind === 'text').map(block => block.text).join('')
         : ''
 
       const flash = useCallback((kind) => {
@@ -321,22 +333,18 @@ window.__ModuleLoader__.load({
       }, [markdown, flash])
 
       const onBranch = useCallback(() => {
-        if (data !== undefined && data !== null && data.branchUnavailable === true) return
-        const seq = data !== undefined && data !== null && typeof data.seq === 'number'
-          ? data.seq
-          : props.seq
+        if (tail !== null && tail !== undefined && tail.branchUnavailable === true) return
+        const seq = tail !== null && tail !== undefined && typeof tail.seq === 'number' ? tail.seq : undefined
         if (typeof seq !== 'number') return
         props.forkAtSeq(props.sessionId, seq)
         flash('branch')
-      }, [data, props.forkAtSeq, props.sessionId, props.seq, flash])
+      }, [tail, props.forkAtSeq, props.sessionId, flash])
 
       if (markdown.trim() === '') return null
-      const time = data !== undefined && data !== null ? formatTime(data.time) : ''
-      return h('div', { className: 'dsh-ca-row' },
+      return h('span', { className: 'dsh-ca-row' },
         h(ActionButton, { label: LABEL_PLAIN, onClick: onPlain, done: done === 'plain' }, h(CopyIcon)),
         h(ActionButton, { label: LABEL_FORMAT, onClick: onFormatted, done: done === 'rich' }, h(MarkdownIcon)),
-        h(ActionButton, { label: LABEL_BRANCH, onClick: onBranch, done: done === 'branch' }, h(BranchIcon)),
-        time === '' ? null : h('span', { className: 'dsh-ca-time' }, time))
+        h(ActionButton, { label: LABEL_BRANCH, onClick: onBranch, done: done === 'branch' }, h(BranchIcon)))
     }
 
     return {
@@ -364,10 +372,11 @@ window.__ModuleLoader__.load({
             .catch(() => {})
         }
 
-        ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({
-          name: 'conversation.chat.turnTail',
+        ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register({
+          name: 'conversation.chat.assistant-actions',
           id: 'chat-actions',
-          order: 80,
+          order: 0,
+          locale: 'chat',
           inject: () => ({ forkAtSeq }),
         }, TurnActions))
       },

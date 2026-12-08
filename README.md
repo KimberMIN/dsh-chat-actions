@@ -1,45 +1,27 @@
 # dsh-chat-actions
 
-Three always-visible actions under every completed reply in DeepSeek Harness:
+Three always-visible actions in the reply action row of DeepSeek Harness.
 
-| Action | Tooltip | What it does |
+| Action | Tooltip (zh) | What it does |
 | --- | --- | --- |
-| Copy | 仅复制文本 / Copy text only | Writes the reply as plain text (Markdown stripped) |
-| Copy (M) | 带格式复制 / Copy with formatting | Writes `text/html` plus the Markdown source, so headings, lists, tables and code survive a paste into a rich-text editor |
-| Branch | 点击创建任务分支 / Create task branch | Forks the session at the end of that turn and opens the child session |
+| Copy text | 仅复制文本 | Writes the reply as plain text (Markdown stripped) |
+| Copy formatted | 带格式复制 | Writes `text/html` plus the Markdown source, so headings, lists, tables and code survive a paste into a rich-text editor |
+| Branch | 点击创建任务分支 | Forks the session at the end of that turn and opens the child session |
 
-All three are always visible — no hover required. The built-in copy/branch row is hidden for the same turn so the icons never appear twice.
+The row is always visible — the built-in row normally only appears on hover or on the newest turn.
 
 ## How it works
 
-- Mount point: `conversation.chat.turnTail` (a `list` slot, rendered once per completed turn)
-- Data: `turn.data.get('turn-tail').closing.blocks` (only `kind === 'text'` blocks)
+- Mount point: `conversation.chat.assistant-actions` (one entry per finalized assistant message)
+- Data: the component resolves this turn's `turn-tail` data from the chat snapshot by `messageId` via `useChat`, then reads `closing.blocks` (`kind === 'text'`)
 - Branch: `ctx.sessions.fork({ sessionId, atSeq, increaseTitle: true })` → `ctx.uiWorkspace.openSession(childId)`
-- De-duplication: `[data-turn-tail]:has(> .dsh-ca-row) > [data-clock='end'] { display: none }` — only applied when the plugin's own row actually renders.
+- De-duplication: inside `[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']` the rules hide `> button:first-of-type` (built-in copy) and `> button:last-of-type` (built-in branch), and pin `opacity: 1` so the row stays visible. Rating, context view, memory and usage buttons are untouched.
 
 ## Install
 
 ```bash
-dsh plugin add https://github.com/KimberMIN/dsh-chat-actions
+dsh plugin --profile <profile> add github:KimberMIN/dsh-chat-actions
 ```
-
-Or link it into a profile manually:
-
-```bash
-ln -s "$PWD" ~/.dsh/profiles/<profile>/node_modules/@local/dsh-chat-actions
-```
-
-and add to the profile patch layer:
-
-```yaml
-- insert:
-    - id: chat-actions
-      name: '@local/dsh-chat-actions'
-```
-
-## Known trade-off
-
-The built-in row also hosts the "turn usage" pill (`performanceUsage: detailed`). Replacing the row hides it; the timestamp is re-rendered as `YYYY-MM-DD HH:mm:ss`. Narrow the hiding rule to `.actions > button` if you want the pill back at the cost of an extra row.
 
 ## License
 
