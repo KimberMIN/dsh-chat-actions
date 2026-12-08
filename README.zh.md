@@ -17,7 +17,7 @@
 - 挂载点：`conversation.chat.assistant-actions`（每条定稿助手消息渲染一次，天然满足「每次对话结束后展示」）
 - 数据：组件用 `useChat` 在快照里按 `messageId` 找到该轮的 `turn-tail` 数据，取 `closing.blocks` 中 `kind === 'text'` 的块
 - 分支：`ctx.sessions.fork({ sessionId, atSeq, increaseTitle: true })` → `ctx.uiWorkspace.openSession(childId)`
-- 去重：`[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']` 里隐藏 `> button:first-of-type`（原复制）与 `> button:last-of-type`（原分支），
+- 去重：组件挂载后在该行里定位第一个与最后一个「非本插件」按钮（内置复制 / 内置分支）并隐藏，卸载时恢复；
   同一规则把该行 `opacity` 固定为 1，实现常驻显示。评分、上下文视图、记忆、用量等其它按钮不受影响。
 
 ## 安装

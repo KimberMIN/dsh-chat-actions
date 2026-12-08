@@ -13,6 +13,7 @@ window.__ModuleLoader__.load({
     const useState = React.useState
     const useRef = React.useRef
     const useCallback = React.useCallback
+    const useEffect = React.useEffect
 
     let Tooltip
     try {
@@ -29,8 +30,6 @@ window.__ModuleLoader__.load({
     const STYLE_ID = 'dsh-chat-actions-style'
     const CSS = [
       "[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']{opacity:1!important}",
-      "[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']>button:first-of-type{display:none!important}",
-      "[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']>button:last-of-type{display:none!important}",
       '.dsh-ca-row{display:inline-flex;align-items:center;gap:8px}',
       '.dsh-ca-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:inherit;cursor:pointer;transition:background 80ms ease,color 80ms ease}',
       '.dsh-ca-btn:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(100,120,150,.10));color:var(--dsw-alias-label-secondary,#56606d)}',
@@ -290,6 +289,7 @@ window.__ModuleLoader__.load({
       const messageId = props.messageId
       const useChat = props.useChat
       const [done, setDone] = useState('')
+      const rowRef = useRef(null)
       const timer = useRef(null)
       const tail = typeof useChat === 'function'
         ? useChat((snapshot) => {
@@ -307,6 +307,26 @@ window.__ModuleLoader__.load({
       const markdown = tail !== null && tail !== undefined && tail.closing !== null && tail.closing !== undefined
         ? tail.closing.blocks.filter(block => block.kind === 'text').map(block => block.text).join('')
         : ''
+
+      useEffect(() => {
+        const el = rowRef.current
+        if (el === null || el.parentElement === null) return undefined
+        const row = el.parentElement
+        const buttons = Array.from(row.querySelectorAll('button')).filter(button => !el.contains(button))
+        const hidden = []
+        if (buttons.length > 0) hidden.push(buttons[0])
+        if (buttons.length > 1) hidden.push(buttons[buttons.length - 1])
+        for (const button of hidden) {
+          button.dataset.dshCaHidden = ''
+          button.style.display = 'none'
+        }
+        return () => {
+          for (const button of hidden) {
+            delete button.dataset.dshCaHidden
+            button.style.display = ''
+          }
+        }
+      }, [markdown])
 
       const flash = useCallback((kind) => {
         setDone(kind)
@@ -341,7 +361,7 @@ window.__ModuleLoader__.load({
       }, [tail, props.forkAtSeq, props.sessionId, flash])
 
       if (markdown.trim() === '') return null
-      return h('span', { className: 'dsh-ca-row' },
+      return h('span', { className: 'dsh-ca-row', ref: rowRef },
         h(ActionButton, { label: LABEL_PLAIN, onClick: onPlain, done: done === 'plain' }, h(CopyIcon)),
         h(ActionButton, { label: LABEL_FORMAT, onClick: onFormatted, done: done === 'rich' }, h(MarkdownIcon)),
         h(ActionButton, { label: LABEL_BRANCH, onClick: onBranch, done: done === 'branch' }, h(BranchIcon)))

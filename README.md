@@ -15,7 +15,7 @@ The row is always visible — the built-in row normally only appears on hover or
 - Mount point: `conversation.chat.assistant-actions` (one entry per finalized assistant message)
 - Data: the component resolves this turn's `turn-tail` data from the chat snapshot by `messageId` via `useChat`, then reads `closing.blocks` (`kind === 'text'`)
 - Branch: `ctx.sessions.fork({ sessionId, atSeq, increaseTitle: true })` → `ctx.uiWorkspace.openSession(childId)`
-- De-duplication: inside `[data-turn-tail]:has(.dsh-ca-row) > [data-clock='end']` the rules hide `> button:first-of-type` (built-in copy) and `> button:last-of-type` (built-in branch), and pin `opacity: 1` so the row stays visible. Rating, context view, memory and usage buttons are untouched.
+- De-duplication: after mount, the component hides the first and last non-plugin buttons in the row (built-in copy and branch) and restores them on unmount; a CSS rule pins the row's `opacity` to 1 so it stays visible. Rating, context view, memory and usage buttons are untouched.
 
 ## Install
 
